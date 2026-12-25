@@ -458,6 +458,7 @@ a:focus-visible {
 /* Metric segmented tabs */
 .tab-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   padding: 4px;
   border-radius: var(--radius-md);
@@ -735,6 +736,21 @@ td.primary-cell {
   gap: 16px;
 }
 
+.span-full {
+  grid-column: 1 / -1;
+}
+
+.service-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.service-split .sub-heading {
+  margin-top: 0;
+}
+
 .kv-list {
   display: flex;
   flex-direction: column;
@@ -862,6 +878,10 @@ td.primary-cell {
   }
   .two-col {
     grid-template-columns: 1fr;
+  }
+  .service-split {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 }
 

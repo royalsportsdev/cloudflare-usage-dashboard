@@ -20,6 +20,7 @@ Instructions for AI coding agents (Claude Code, Antigravity, Codex, Cursor, Gemi
 - Keep the project **zero npm dependencies** (standard Node 20+ built-ins and vanilla browser JS/CSS/SVG only).
 - Never commit `.env` or real account IDs, emails, origin IPs, or personal domains into `data/usage.json` or source files.
 - Always use read-only Cloudflare API scopes only.
+- Keep all `*.md` files (`README.md`, `AGENTS.md`, `skills/cloudflare-usage-dashboard/SKILL.md`) updated whenever tracked services, quotas, API scopes, or workflows change.
 - Validate edits with:
   ```bash
   node --check server.mjs && node --check lib/cloudflare.mjs && node --check lib/refresh.mjs && node --check public/app.js

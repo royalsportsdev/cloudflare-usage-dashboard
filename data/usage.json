@@ -8,8 +8,6 @@
     "rangeStart": "2026-11-26",
     "source": "sample",
     "unusedServices": [
-      "Workers AI",
-      "Durable Objects",
       "Queues",
       "Vectorize",
       "Analytics Engine",
@@ -191,6 +189,114 @@
     "totalBytes": 2433200640,
     "totalObjects": 38420
   },
+  "durableObjects": {
+    "available": true,
+    "error": null,
+    "today": {
+      "durationGbS": 3420.5,
+      "activeTimeMs": 26722656,
+      "rowsRead": 418200,
+      "rowsWritten": 8940,
+      "requests": 14820,
+      "errors": 0,
+      "maxWebsockets": 12
+    },
+    "month": {
+      "durationGbS": 79408.85,
+      "activeTimeMs": 620381641,
+      "rowsRead": 10297200,
+      "rowsWritten": 184200,
+      "requests": 342100,
+      "errors": 2,
+      "maxWebsockets": 24
+    },
+    "peakDurationDay": {
+      "date": "2026-12-18",
+      "durationGbS": 9640.25
+    },
+    "peakReadDay": {
+      "date": "2026-12-19",
+      "rowsRead": 1240000
+    },
+    "namespaces": [
+      {
+        "namespaceId": "00000000-0000-4000-8000-000000000004",
+        "scriptName": "realtime-room",
+        "monthDurationGbS": 79408.85,
+        "monthRowsRead": 10297200,
+        "monthRowsWritten": 184200,
+        "monthRequests": 342100,
+        "storedBytes": 18420480
+      }
+    ],
+    "totalBytes": 18420480
+  },
+  "workersAi": {
+    "available": true,
+    "error": null,
+    "today": {
+      "neurons": 2840,
+      "requests": 412,
+      "inputTokens": 128400,
+      "outputTokens": 46200
+    },
+    "month": {
+      "neurons": 61040,
+      "requests": 8640,
+      "inputTokens": 2640000,
+      "outputTokens": 918000
+    },
+    "peakDay": {
+      "date": "2026-12-18",
+      "neurons": 6420
+    },
+    "models": [
+      {
+        "modelId": "@cf/meta/llama-3.1-8b-instruct-fast",
+        "monthNeurons": 49720,
+        "requests": 5120,
+        "inputTokens": 1980000,
+        "outputTokens": 918000
+      },
+      {
+        "modelId": "@cf/baai/bge-base-en-v1.5",
+        "monthNeurons": 11320,
+        "requests": 3520,
+        "inputTokens": 660000,
+        "outputTokens": 0
+      }
+    ]
+  },
+  "pagesBuilds": {
+    "available": true,
+    "reason": null,
+    "error": null,
+    "monthBuilds": 42,
+    "monthDirectUploads": 18,
+    "monthSkipped": 6,
+    "monthDeployments": 66,
+    "truncated": false,
+    "projects": [
+      {
+        "name": "docs-site",
+        "sourceType": "github",
+        "monthBuilds": 42,
+        "monthDirectUploads": 0,
+        "monthSkipped": 6,
+        "monthDeployments": 48,
+        "latestDeploymentOn": "2026-12-25T09:14:22.000Z"
+      },
+      {
+        "name": "marketing-landing",
+        "sourceType": "direct-upload",
+        "monthBuilds": 0,
+        "monthDirectUploads": 18,
+        "monthSkipped": 0,
+        "monthDeployments": 18,
+        "latestDeploymentOn": "2026-12-24T18:40:10.000Z"
+      }
+    ]
+  },
   "zones": [
     {
       "name": "example.com",
@@ -256,35 +362,35 @@
     }
   ],
   "dailySeries": [
-    { "date": "2026-11-26", "zoneRequests": 14200, "zoneCached": 8900, "zoneBytes": 184200000, "workersRequests": 2840, "workersOnly": 2100, "pagesOnly": 740, "kvWrites": 95, "kvReads": 2800, "r2ClassB": 38400, "r2ClassA": 420 },
-    { "date": "2026-11-27", "zoneRequests": 16800, "zoneCached": 10600, "zoneBytes": 215400000, "workersRequests": 3210, "workersOnly": 2380, "pagesOnly": 830, "kvWrites": 110, "kvReads": 3120, "r2ClassB": 44200, "r2ClassA": 510 },
-    { "date": "2026-11-28", "zoneRequests": 15100, "zoneCached": 9400, "zoneBytes": 196800000, "workersRequests": 2950, "workersOnly": 2150, "pagesOnly": 800, "kvWrites": 88, "kvReads": 2950, "r2ClassB": 41100, "r2ClassA": 390 },
-    { "date": "2026-11-29", "zoneRequests": 13400, "zoneCached": 8400, "zoneBytes": 172100000, "workersRequests": 2420, "workersOnly": 1800, "pagesOnly": 620, "kvWrites": 72, "kvReads": 2410, "r2ClassB": 34800, "r2ClassA": 310 },
-    { "date": "2026-11-30", "zoneRequests": 17900, "zoneCached": 11300, "zoneBytes": 234500000, "workersRequests": 3680, "workersOnly": 2740, "pagesOnly": 940, "kvWrites": 130, "kvReads": 3400, "r2ClassB": 47900, "r2ClassA": 620 },
-    { "date": "2026-12-01", "zoneRequests": 19200, "zoneCached": 12200, "zoneBytes": 248900000, "workersRequests": 4120, "workersOnly": 3100, "pagesOnly": 1020, "kvWrites": 145, "kvReads": 3680, "r2ClassB": 52100, "r2ClassA": 680 },
-    { "date": "2026-12-02", "zoneRequests": 18400, "zoneCached": 11800, "zoneBytes": 239400000, "workersRequests": 3890, "workersOnly": 2920, "pagesOnly": 970, "kvWrites": 120, "kvReads": 3520, "r2ClassB": 48900, "r2ClassA": 540 },
-    { "date": "2026-12-03", "zoneRequests": 21500, "zoneCached": 13900, "zoneBytes": 279200000, "workersRequests": 4650, "workersOnly": 3480, "pagesOnly": 1170, "kvWrites": 165, "kvReads": 4100, "r2ClassB": 58400, "r2ClassA": 710 },
-    { "date": "2026-12-04", "zoneRequests": 17600, "zoneCached": 11100, "zoneBytes": 224800000, "workersRequests": 3740, "workersOnly": 2810, "pagesOnly": 930, "kvWrites": 115, "kvReads": 3290, "r2ClassB": 46200, "r2ClassA": 490 },
-    { "date": "2026-12-05", "zoneRequests": 16200, "zoneCached": 10200, "zoneBytes": 208100000, "workersRequests": 3420, "workersOnly": 2540, "pagesOnly": 880, "kvWrites": 105, "kvReads": 3110, "r2ClassB": 43100, "r2ClassA": 460 },
-    { "date": "2026-12-06", "zoneRequests": 14800, "zoneCached": 9300, "zoneBytes": 191200000, "workersRequests": 2980, "workersOnly": 2210, "pagesOnly": 770, "kvWrites": 85, "kvReads": 2790, "r2ClassB": 39200, "r2ClassA": 380 },
-    { "date": "2026-12-07", "zoneRequests": 18900, "zoneCached": 12000, "zoneBytes": 244100000, "workersRequests": 4210, "workersOnly": 3140, "pagesOnly": 1070, "kvWrites": 150, "kvReads": 3820, "r2ClassB": 51400, "r2ClassA": 640 },
-    { "date": "2026-12-08", "zoneRequests": 20400, "zoneCached": 13100, "zoneBytes": 265300000, "workersRequests": 4580, "workersOnly": 3420, "pagesOnly": 1160, "kvWrites": 175, "kvReads": 4050, "r2ClassB": 55800, "r2ClassA": 720 },
-    { "date": "2026-12-09", "zoneRequests": 22800, "zoneCached": 14600, "zoneBytes": 294800000, "workersRequests": 5120, "workersOnly": 3810, "pagesOnly": 1310, "kvWrites": 195, "kvReads": 4420, "r2ClassB": 62100, "r2ClassA": 810 },
-    { "date": "2026-12-10", "zoneRequests": 19600, "zoneCached": 12500, "zoneBytes": 252400000, "workersRequests": 4380, "workersOnly": 3260, "pagesOnly": 1120, "kvWrites": 140, "kvReads": 3890, "r2ClassB": 53400, "r2ClassA": 590 },
-    { "date": "2026-12-11", "zoneRequests": 17200, "zoneCached": 10900, "zoneBytes": 221600000, "workersRequests": 3790, "workersOnly": 2840, "pagesOnly": 950, "kvWrites": 125, "kvReads": 3460, "r2ClassB": 46800, "r2ClassA": 510 },
-    { "date": "2026-12-12", "zoneRequests": 15400, "zoneCached": 9800, "zoneBytes": 198400000, "workersRequests": 3180, "workersOnly": 2360, "pagesOnly": 820, "kvWrites": 92, "kvReads": 2980, "r2ClassB": 40500, "r2ClassA": 410 },
-    { "date": "2026-12-13", "zoneRequests": 16100, "zoneCached": 10300, "zoneBytes": 207500000, "workersRequests": 3340, "workersOnly": 2490, "pagesOnly": 850, "kvWrites": 108, "kvReads": 3150, "r2ClassB": 42600, "r2ClassA": 440 },
-    { "date": "2026-12-14", "zoneRequests": 24600, "zoneCached": 15900, "zoneBytes": 318200000, "workersRequests": 6240, "workersOnly": 4680, "pagesOnly": 1560, "kvWrites": 410, "kvReads": 5120, "r2ClassB": 68400, "r2ClassA": 1240 },
-    { "date": "2026-12-15", "zoneRequests": 21200, "zoneCached": 13600, "zoneBytes": 274600000, "workersRequests": 4890, "workersOnly": 3640, "pagesOnly": 1250, "kvWrites": 215, "kvReads": 4280, "r2ClassB": 57900, "r2ClassA": 790 },
-    { "date": "2026-12-16", "zoneRequests": 19800, "zoneCached": 12700, "zoneBytes": 256100000, "workersRequests": 4460, "workersOnly": 3310, "pagesOnly": 1150, "kvWrites": 160, "kvReads": 3940, "r2ClassB": 54100, "r2ClassA": 660 },
-    { "date": "2026-12-17", "zoneRequests": 23400, "zoneCached": 15100, "zoneBytes": 302400000, "workersRequests": 5680, "workersOnly": 4220, "pagesOnly": 1460, "kvWrites": 240, "kvReads": 4690, "r2ClassB": 64200, "r2ClassA": 890 },
-    { "date": "2026-12-18", "zoneRequests": 31800, "zoneCached": 20900, "zoneBytes": 412800000, "workersRequests": 14250, "workersOnly": 10840, "pagesOnly": 3410, "kvWrites": 320, "kvReads": 6840, "r2ClassB": 89400, "r2ClassA": 1480 },
-    { "date": "2026-12-19", "zoneRequests": 26400, "zoneCached": 17100, "zoneBytes": 342100000, "workersRequests": 7420, "workersOnly": 5540, "pagesOnly": 1880, "kvWrites": 285, "kvReads": 5480, "r2ClassB": 72800, "r2ClassA": 1120 },
-    { "date": "2026-12-20", "zoneRequests": 18200, "zoneCached": 11600, "zoneBytes": 235400000, "workersRequests": 3920, "workersOnly": 2910, "pagesOnly": 1010, "kvWrites": 135, "kvReads": 3560, "r2ClassB": 49600, "r2ClassA": 520 },
-    { "date": "2026-12-21", "zoneRequests": 17400, "zoneCached": 11100, "zoneBytes": 225100000, "workersRequests": 3760, "workersOnly": 2790, "pagesOnly": 970, "kvWrites": 128, "kvReads": 3410, "r2ClassB": 47200, "r2ClassA": 480 },
-    { "date": "2026-12-22", "zoneRequests": 20900, "zoneCached": 13400, "zoneBytes": 270800000, "workersRequests": 4740, "workersOnly": 3520, "pagesOnly": 1220, "kvWrites": 170, "kvReads": 4150, "r2ClassB": 56900, "r2ClassA": 690 },
-    { "date": "2026-12-23", "zoneRequests": 22600, "zoneCached": 14500, "zoneBytes": 292600000, "workersRequests": 5210, "workersOnly": 3880, "pagesOnly": 1330, "kvWrites": 190, "kvReads": 4480, "r2ClassB": 61800, "r2ClassA": 760 },
-    { "date": "2026-12-24", "zoneRequests": 24100, "zoneCached": 15600, "zoneBytes": 312400000, "workersRequests": 5640, "workersOnly": 4190, "pagesOnly": 1450, "kvWrites": 210, "kvReads": 4720, "r2ClassB": 65400, "r2ClassA": 840 },
-    { "date": "2026-12-25", "zoneRequests": 17600, "zoneCached": 11200, "zoneBytes": 222690600, "workersRequests": 4820, "workersOnly": 3610, "pagesOnly": 1210, "kvWrites": 165, "kvReads": 4120, "r2ClassB": 48100, "r2ClassA": 590 }
+    { "date": "2026-11-26", "zoneRequests": 14200, "zoneCached": 8900, "zoneBytes": 184200000, "workersRequests": 2840, "workersOnly": 2100, "pagesOnly": 740, "kvWrites": 95, "kvReads": 2800, "r2ClassB": 38400, "r2ClassA": 420, "doDurationGbS": 1820.4, "doRowsRead": 210400, "aiNeurons": 1420 },
+    { "date": "2026-11-27", "zoneRequests": 16800, "zoneCached": 10600, "zoneBytes": 215400000, "workersRequests": 3210, "workersOnly": 2380, "pagesOnly": 830, "kvWrites": 110, "kvReads": 3120, "r2ClassB": 44200, "r2ClassA": 510, "doDurationGbS": 2140.8, "doRowsRead": 248000, "aiNeurons": 1680 },
+    { "date": "2026-11-28", "zoneRequests": 15100, "zoneCached": 9400, "zoneBytes": 196800000, "workersRequests": 2950, "workersOnly": 2150, "pagesOnly": 800, "kvWrites": 88, "kvReads": 2950, "r2ClassB": 41100, "r2ClassA": 390, "doDurationGbS": 1960.2, "doRowsRead": 225100, "aiNeurons": 1510 },
+    { "date": "2026-11-29", "zoneRequests": 13400, "zoneCached": 8400, "zoneBytes": 172100000, "workersRequests": 2420, "workersOnly": 1800, "pagesOnly": 620, "kvWrites": 72, "kvReads": 2410, "r2ClassB": 34800, "r2ClassA": 310, "doDurationGbS": 1640.0, "doRowsRead": 184200, "aiNeurons": 1240 },
+    { "date": "2026-11-30", "zoneRequests": 17900, "zoneCached": 11300, "zoneBytes": 234500000, "workersRequests": 3680, "workersOnly": 2740, "pagesOnly": 940, "kvWrites": 130, "kvReads": 3400, "r2ClassB": 47900, "r2ClassA": 620, "doDurationGbS": 2380.6, "doRowsRead": 292000, "aiNeurons": 1890 },
+    { "date": "2026-12-01", "zoneRequests": 19200, "zoneCached": 12200, "zoneBytes": 248900000, "workersRequests": 4120, "workersOnly": 3100, "pagesOnly": 1020, "kvWrites": 145, "kvReads": 3680, "r2ClassB": 52100, "r2ClassA": 680, "doDurationGbS": 2540.5, "doRowsRead": 318000, "aiNeurons": 2040 },
+    { "date": "2026-12-02", "zoneRequests": 18400, "zoneCached": 11800, "zoneBytes": 239400000, "workersRequests": 3890, "workersOnly": 2920, "pagesOnly": 970, "kvWrites": 120, "kvReads": 3520, "r2ClassB": 48900, "r2ClassA": 540, "doDurationGbS": 2410.0, "doRowsRead": 304000, "aiNeurons": 1920 },
+    { "date": "2026-12-03", "zoneRequests": 21500, "zoneCached": 13900, "zoneBytes": 279200000, "workersRequests": 4650, "workersOnly": 3480, "pagesOnly": 1170, "kvWrites": 165, "kvReads": 4100, "r2ClassB": 58400, "r2ClassA": 710, "doDurationGbS": 2890.4, "doRowsRead": 362000, "aiNeurons": 2310 },
+    { "date": "2026-12-04", "zoneRequests": 17600, "zoneCached": 11100, "zoneBytes": 224800000, "workersRequests": 3740, "workersOnly": 2810, "pagesOnly": 930, "kvWrites": 115, "kvReads": 3290, "r2ClassB": 46200, "r2ClassA": 490, "doDurationGbS": 2280.2, "doRowsRead": 288000, "aiNeurons": 1780 },
+    { "date": "2026-12-05", "zoneRequests": 16200, "zoneCached": 10200, "zoneBytes": 208100000, "workersRequests": 3420, "workersOnly": 2540, "pagesOnly": 880, "kvWrites": 105, "kvReads": 3110, "r2ClassB": 43100, "r2ClassA": 460, "doDurationGbS": 2120.8, "doRowsRead": 264000, "aiNeurons": 1640 },
+    { "date": "2026-12-06", "zoneRequests": 14800, "zoneCached": 9300, "zoneBytes": 191200000, "workersRequests": 2980, "workersOnly": 2210, "pagesOnly": 770, "kvWrites": 85, "kvReads": 2790, "r2ClassB": 39200, "r2ClassA": 380, "doDurationGbS": 1890.4, "doRowsRead": 232000, "aiNeurons": 1480 },
+    { "date": "2026-12-07", "zoneRequests": 18900, "zoneCached": 12000, "zoneBytes": 244100000, "workersRequests": 4210, "workersOnly": 3140, "pagesOnly": 1070, "kvWrites": 150, "kvReads": 3820, "r2ClassB": 51400, "r2ClassA": 640, "doDurationGbS": 2620.0, "doRowsRead": 334000, "aiNeurons": 2120 },
+    { "date": "2026-12-08", "zoneRequests": 20400, "zoneCached": 13100, "zoneBytes": 265300000, "workersRequests": 4580, "workersOnly": 3420, "pagesOnly": 1160, "kvWrites": 175, "kvReads": 4050, "r2ClassB": 55800, "r2ClassA": 720, "doDurationGbS": 2840.6, "doRowsRead": 358000, "aiNeurons": 2280 },
+    { "date": "2026-12-09", "zoneRequests": 22800, "zoneCached": 14600, "zoneBytes": 294800000, "workersRequests": 5120, "workersOnly": 3810, "pagesOnly": 1310, "kvWrites": 195, "kvReads": 4420, "r2ClassB": 62100, "r2ClassA": 810, "doDurationGbS": 3240.0, "doRowsRead": 412000, "aiNeurons": 2580 },
+    { "date": "2026-12-10", "zoneRequests": 19600, "zoneCached": 12500, "zoneBytes": 252400000, "workersRequests": 4380, "workersOnly": 3260, "pagesOnly": 1120, "kvWrites": 140, "kvReads": 3890, "r2ClassB": 53400, "r2ClassA": 590, "doDurationGbS": 2710.2, "doRowsRead": 342000, "aiNeurons": 2190 },
+    { "date": "2026-12-11", "zoneRequests": 17200, "zoneCached": 10900, "zoneBytes": 221600000, "workersRequests": 3790, "workersOnly": 2840, "pagesOnly": 950, "kvWrites": 125, "kvReads": 3460, "r2ClassB": 46800, "r2ClassA": 510, "doDurationGbS": 2340.5, "doRowsRead": 296000, "aiNeurons": 1840 },
+    { "date": "2026-12-12", "zoneRequests": 15400, "zoneCached": 9800, "zoneBytes": 198400000, "workersRequests": 3180, "workersOnly": 2360, "pagesOnly": 820, "kvWrites": 92, "kvReads": 2980, "r2ClassB": 40500, "r2ClassA": 410, "doDurationGbS": 2010.0, "doRowsRead": 254000, "aiNeurons": 1590 },
+    { "date": "2026-12-13", "zoneRequests": 16100, "zoneCached": 10300, "zoneBytes": 207500000, "workersRequests": 3340, "workersOnly": 2490, "pagesOnly": 850, "kvWrites": 108, "kvReads": 3150, "r2ClassB": 42600, "r2ClassA": 440, "doDurationGbS": 2180.4, "doRowsRead": 271000, "aiNeurons": 1710 },
+    { "date": "2026-12-14", "zoneRequests": 24600, "zoneCached": 15900, "zoneBytes": 318200000, "workersRequests": 6240, "workersOnly": 4680, "pagesOnly": 1560, "kvWrites": 410, "kvReads": 5120, "r2ClassB": 68400, "r2ClassA": 1240, "doDurationGbS": 4120.8, "doRowsRead": 524000, "aiNeurons": 3120 },
+    { "date": "2026-12-15", "zoneRequests": 21200, "zoneCached": 13600, "zoneBytes": 274600000, "workersRequests": 4890, "workersOnly": 3640, "pagesOnly": 1250, "kvWrites": 215, "kvReads": 4280, "r2ClassB": 57900, "r2ClassA": 790, "doDurationGbS": 3180.6, "doRowsRead": 398000, "aiNeurons": 2480 },
+    { "date": "2026-12-16", "zoneRequests": 19800, "zoneCached": 12700, "zoneBytes": 256100000, "workersRequests": 4460, "workersOnly": 3310, "pagesOnly": 1150, "kvWrites": 160, "kvReads": 3940, "r2ClassB": 54100, "r2ClassA": 660, "doDurationGbS": 2940.0, "doRowsRead": 368000, "aiNeurons": 2240 },
+    { "date": "2026-12-17", "zoneRequests": 23400, "zoneCached": 15100, "zoneBytes": 302400000, "workersRequests": 5680, "workersOnly": 4220, "pagesOnly": 1460, "kvWrites": 240, "kvReads": 4690, "r2ClassB": 64200, "r2ClassA": 890, "doDurationGbS": 3840.2, "doRowsRead": 482000, "aiNeurons": 2960 },
+    { "date": "2026-12-18", "zoneRequests": 31800, "zoneCached": 20900, "zoneBytes": 412800000, "workersRequests": 14250, "workersOnly": 10840, "pagesOnly": 3410, "kvWrites": 320, "kvReads": 6840, "r2ClassB": 89400, "r2ClassA": 1480, "doDurationGbS": 9640.25, "doRowsRead": 980000, "aiNeurons": 6420 },
+    { "date": "2026-12-19", "zoneRequests": 26400, "zoneCached": 17100, "zoneBytes": 342100000, "workersRequests": 7420, "workersOnly": 5540, "pagesOnly": 1880, "kvWrites": 285, "kvReads": 5480, "r2ClassB": 72800, "r2ClassA": 1120, "doDurationGbS": 5420.5, "doRowsRead": 1240000, "aiNeurons": 3890 },
+    { "date": "2026-12-20", "zoneRequests": 18200, "zoneCached": 11600, "zoneBytes": 235400000, "workersRequests": 3920, "workersOnly": 2910, "pagesOnly": 1010, "kvWrites": 135, "kvReads": 3560, "r2ClassB": 49600, "r2ClassA": 520, "doDurationGbS": 2480.0, "doRowsRead": 312000, "aiNeurons": 1960 },
+    { "date": "2026-12-21", "zoneRequests": 17400, "zoneCached": 11100, "zoneBytes": 225100000, "workersRequests": 3760, "workersOnly": 2790, "pagesOnly": 970, "kvWrites": 128, "kvReads": 3410, "r2ClassB": 47200, "r2ClassA": 480, "doDurationGbS": 2360.4, "doRowsRead": 298000, "aiNeurons": 1870 },
+    { "date": "2026-12-22", "zoneRequests": 20900, "zoneCached": 13400, "zoneBytes": 270800000, "workersRequests": 4740, "workersOnly": 3520, "pagesOnly": 1220, "kvWrites": 170, "kvReads": 4150, "r2ClassB": 56900, "r2ClassA": 690, "doDurationGbS": 3040.8, "doRowsRead": 384000, "aiNeurons": 2380 },
+    { "date": "2026-12-23", "zoneRequests": 22600, "zoneCached": 14500, "zoneBytes": 292600000, "workersRequests": 5210, "workersOnly": 3880, "pagesOnly": 1330, "kvWrites": 190, "kvReads": 4480, "r2ClassB": 61800, "r2ClassA": 760, "doDurationGbS": 3310.2, "doRowsRead": 416000, "aiNeurons": 2610 },
+    { "date": "2026-12-24", "zoneRequests": 24100, "zoneCached": 15600, "zoneBytes": 312400000, "workersRequests": 5640, "workersOnly": 4190, "pagesOnly": 1450, "kvWrites": 210, "kvReads": 4720, "r2ClassB": 65400, "r2ClassA": 840, "doDurationGbS": 3580.6, "doRowsRead": 442000, "aiNeurons": 2790 },
+    { "date": "2026-12-25", "zoneRequests": 17600, "zoneCached": 11200, "zoneBytes": 222690600, "workersRequests": 4820, "workersOnly": 3610, "pagesOnly": 1210, "kvWrites": 165, "kvReads": 4120, "r2ClassB": 48100, "r2ClassA": 590, "doDurationGbS": 3420.5, "doRowsRead": 418200, "aiNeurons": 2840 }
   ]
 }
