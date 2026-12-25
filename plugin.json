@@ -1,0 +1,5 @@
+{
+  "name": "cloudflare-usage-dashboard",
+  "description": "Zero-dependency local dashboard and agent skill to monitor Cloudflare free-tier usage and headroom.",
+  "repository": "https://github.com/royalsportsdev/cloudflare-usage-dashboard"
+}
