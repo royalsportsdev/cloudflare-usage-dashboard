@@ -2,6 +2,8 @@
 
 A calm, zero-dependency usage dashboard tracking how close your Cloudflare services are to their free-tier limits. 
 
+![image](./assets/poster.png)
+
 ## Run locally
 
 ```bash
