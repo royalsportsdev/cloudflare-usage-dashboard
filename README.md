@@ -31,3 +31,20 @@ To pull fresh data whenever you click **Refresh** or run `npm run refresh`:
 - **D1:** 5M rows read/day, 100,000 rows written/day, and 5 GB account storage (500 MB per DB)
 - **R2:** 10M Class B reads/month, 1M Class A writes/lists per month, and 10 GB storage (zero egress fees)
 - **Zones:** traffic, bandwidth, cache hit rate, threats, and DNS targets across all accessible zones
+
+## Use as an Agent Skill or Plugin (Claude Code, Antigravity, Codex, Cursor)
+
+This repo ships with a cross-agent skill at [`skills/cloudflare-usage-dashboard/SKILL.md`](./skills/cloudflare-usage-dashboard/SKILL.md), plugin manifests (`plugin.json` and `.claude-plugin/plugin.json`), and [`AGENTS.md`](./AGENTS.md).
+
+- **Universal Skills CLI (Claude Code, Codex, Antigravity, Cursor):**
+  ```bash
+  npx skills add royalsportsdev/cloudflare-usage-dashboard
+  ```
+- **Manual single-file install** — copy `skills/cloudflare-usage-dashboard/SKILL.md` into your agent's skills folder:
+  - Claude Code: `~/.claude/skills/cloudflare-usage-dashboard/SKILL.md`
+  - Antigravity (AGY): `~/.gemini/config/skills/cloudflare-usage-dashboard/SKILL.md`
+  - Codex: `~/.codex/skills/cloudflare-usage-dashboard/SKILL.md`
+
+## License
+
+[MIT](./LICENSE)

@@ -1,0 +1,7 @@
+{
+  "name": "cloudflare-usage-dashboard",
+  "version": "1.0.0",
+  "description": "Zero-dependency local dashboard and agent skill to monitor Cloudflare free-tier usage and headroom.",
+  "repository": "https://github.com/royalsportsdev/cloudflare-usage-dashboard",
+  "license": "MIT"
+}
