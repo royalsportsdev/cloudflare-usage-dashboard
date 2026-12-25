@@ -11,6 +11,12 @@ const LIMITS = {
   r2MonthlyClassA: 1_000_000,
   r2MonthlyClassB: 10_000_000,
   r2StorageBytes: 10_000_000_000,
+  doDailyDurationGbS: 13_000,
+  doDailyRowsRead: 5_000_000,
+  doDailyRowsWritten: 100_000,
+  doStorageBytes: 5_000_000_000,
+  workersAiDailyNeurons: 10_000,
+  pagesMonthlyBuilds: 500,
 };
 
 const VIEW_TITLES = {
@@ -25,6 +31,8 @@ const CHART_METRICS = [
   { id: "r2ClassB", label: "R2 reads", unit: "Class B ops" },
   { id: "workersRequests", label: "Workers & Pages", unit: "requests" },
   { id: "kvWrites", label: "KV writes", unit: "writes" },
+  { id: "doDurationGbS", label: "DO duration", unit: "GB-s", decimal: true },
+  { id: "aiNeurons", label: "Workers AI", unit: "neurons", decimal: true },
 ];
 
 let state = {
@@ -35,6 +43,19 @@ let state = {
 
 const fmtInt = (n) => new Intl.NumberFormat("en-US").format(Math.round(n || 0));
 
+function fmtNum(n) {
+  const val = Number(n) || 0;
+  if (val === 0) return "0";
+  if (Math.abs(val) >= 1_000 || Number.isInteger(val)) return fmtInt(val);
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(val);
+}
+
+const fmtGbS = (n) => `${fmtNum(n)} GB-s`;
+
+function fmtMetricVal(n, metric) {
+  return metric?.decimal ? fmtNum(n) : fmtInt(n);
+}
+
 function fmtTick(n) {
   if (n === 0) return "0";
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
@@ -42,7 +63,49 @@ function fmtTick(n) {
     const k = n / 1_000;
     return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
   }
+  if (!Number.isInteger(n) && n < 10) return Number(n.toFixed(2)).toString();
   return fmtInt(n);
+}
+
+function getDurableObjects(data) {
+  if (data?.durableObjects) return data.durableObjects;
+  return {
+    available: false,
+    error: "Refresh to fetch Durable Objects analytics.",
+    today: { durationGbS: 0, activeTimeMs: 0, rowsRead: 0, rowsWritten: 0, requests: 0, errors: 0, maxWebsockets: 0 },
+    month: { durationGbS: 0, activeTimeMs: 0, rowsRead: 0, rowsWritten: 0, requests: 0, errors: 0, maxWebsockets: 0 },
+    peakDurationDay: { date: "-", durationGbS: 0 },
+    peakReadDay: { date: "-", rowsRead: 0 },
+    namespaces: [],
+    totalBytes: 0,
+  };
+}
+
+function getWorkersAi(data) {
+  if (data?.workersAi) return data.workersAi;
+  return {
+    available: false,
+    error: "Refresh to fetch Workers AI analytics.",
+    today: { neurons: 0, requests: 0, inputTokens: 0, outputTokens: 0 },
+    month: { neurons: 0, requests: 0, inputTokens: 0, outputTokens: 0 },
+    peakDay: { date: "-", neurons: 0 },
+    models: [],
+  };
+}
+
+function getPagesBuilds(data) {
+  if (data?.pagesBuilds) return data.pagesBuilds;
+  return {
+    available: false,
+    reason: "missing-data",
+    error: "Refresh to fetch Cloudflare Pages monthly builds.",
+    monthBuilds: 0,
+    monthDirectUploads: 0,
+    monthSkipped: 0,
+    monthDeployments: 0,
+    truncated: false,
+    projects: [],
+  };
 }
 
 function fmtBytes(bytes) {
@@ -217,6 +280,89 @@ function buildQuotas(data) {
       note: `Peak ${fmtInt(data.d1.peakWriteDay.rowsWritten)} on ${fmtDateShort(data.d1.peakWriteDay.date)}`,
     },
   ];
+
+  const doData = getDurableObjects(data);
+  if (doData.available) {
+    rows.push(
+      {
+        service: "Durable Objects",
+        resource: "Duration",
+        period: "Daily UTC",
+        used: doData.today.durationGbS,
+        limit: LIMITS.doDailyDurationGbS,
+        usedLabel: fmtGbS(doData.today.durationGbS),
+        limitLabel: "13,000 GB-s",
+        note: doData.peakDurationDay.date !== "-"
+          ? `Peak ${fmtGbS(doData.peakDurationDay.durationGbS)} on ${fmtDateShort(doData.peakDurationDay.date)}`
+          : "No duration recorded",
+      },
+      {
+        service: "Durable Objects",
+        resource: "SQLite rows read",
+        period: "Daily UTC",
+        used: doData.today.rowsRead,
+        limit: LIMITS.doDailyRowsRead,
+        usedLabel: fmtInt(doData.today.rowsRead),
+        limitLabel: "5M",
+        note: doData.peakReadDay.date !== "-"
+          ? `Peak ${fmtTick(doData.peakReadDay.rowsRead)} on ${fmtDateShort(doData.peakReadDay.date)}`
+          : "SQLite-backed DOs",
+      },
+      {
+        service: "Durable Objects",
+        resource: "SQLite rows written",
+        period: "Daily UTC",
+        used: doData.today.rowsWritten,
+        limit: LIMITS.doDailyRowsWritten,
+        usedLabel: fmtInt(doData.today.rowsWritten),
+        limitLabel: "100,000",
+        note: `${fmtInt(doData.month.rowsWritten)} this month`,
+      },
+      {
+        service: "Durable Objects",
+        resource: "SQLite storage",
+        period: "Account",
+        used: doData.totalBytes,
+        limit: LIMITS.doStorageBytes,
+        usedLabel: fmtBytes(doData.totalBytes),
+        limitLabel: "5 GB",
+        note: plural(doData.namespaces.length, "namespace"),
+      },
+    );
+  }
+
+  const aiData = getWorkersAi(data);
+  if (aiData.available) {
+    rows.push({
+      service: "Workers AI",
+      resource: "Neurons",
+      period: "Daily UTC",
+      used: aiData.today.neurons,
+      limit: LIMITS.workersAiDailyNeurons,
+      usedLabel: fmtNum(aiData.today.neurons),
+      limitLabel: "10,000",
+      note: aiData.peakDay.date !== "-"
+        ? `Peak ${fmtNum(aiData.peakDay.neurons)} on ${fmtDateShort(aiData.peakDay.date)}`
+        : `${fmtNum(aiData.month.neurons)} this month`,
+    });
+  }
+
+  const pagesBuilds = getPagesBuilds(data);
+  if (pagesBuilds.available) {
+    rows.push({
+      service: "Pages",
+      resource: "Monthly builds",
+      period: "Monthly",
+      used: pagesBuilds.monthBuilds,
+      limit: LIMITS.pagesMonthlyBuilds,
+      usedLabel: `${fmtInt(pagesBuilds.monthBuilds)}${pagesBuilds.truncated ? "+" : ""}`,
+      limitLabel: "500",
+      note: pagesBuilds.monthDirectUploads > 0
+        ? `${fmtInt(pagesBuilds.monthDirectUploads)} direct uploads (exempt)`
+        : plural(pagesBuilds.projects.length, "project"),
+    });
+  }
+
   return rows
     .map((r) => ({ ...r, pct: (r.used / r.limit) * 100 }))
     .sort((a, b) => b.pct - a.pct);
@@ -254,8 +400,8 @@ function renderChart(series, metricId) {
         </div>
       </div>
       <div class="chart-footer">
-        <span class="mono">30d total ${fmtInt(total30)} ${metric.unit}</span>
-        <span class="mono">Peak ${fmtInt(peakVal)} on ${fmtDateShort(peakDate)}</span>
+        <span class="mono">30d total ${fmtMetricVal(total30, metric)} ${metric.unit}</span>
+        <span class="mono">Peak ${fmtMetricVal(peakVal, metric)} on ${fmtDateShort(peakDate)}</span>
       </div>
     `,
     attach() {
@@ -344,7 +490,7 @@ function renderChart(series, metricId) {
         dot.setAttribute("cy", py);
         dot.setAttribute("opacity", "1");
         ttDate.textContent = fmtDateShort(series[idx].date);
-        ttVal.textContent = `${fmtInt(values[idx])} ${metric.unit}`;
+        ttVal.textContent = `${fmtMetricVal(values[idx], metric)} ${metric.unit}`;
         const left = px > curW * 0.72 ? px - 148 : px + 12;
         tt.style.left = `${Math.max(8, left)}px`;
         tt.classList.add("visible");
@@ -383,6 +529,23 @@ function renderOverview(data, quotas) {
   const kvWritesToday = (data.kv.today.write || 0) + (data.kv.today.delete || 0) + (data.kv.today.list || 0);
   const storagePct = (data.r2.totalBytes / LIMITS.r2StorageBytes) * 100;
   const chart = renderChart(data.dailySeries, state.metric);
+  const doData = getDurableObjects(data);
+  const aiData = getWorkersAi(data);
+  const pagesBuilds = getPagesBuilds(data);
+
+  const footerNotes = [];
+  if (data.meta.unusedServices?.length) {
+    footerNotes.push(`Zero usage detected: ${data.meta.unusedServices.join(", ")}`);
+  }
+  if (!pagesBuilds.available) {
+    footerNotes.push(
+      pagesBuilds.reason === "missing-permission"
+        ? "Pages builds skipped (add Account → Cloudflare Pages → Read to token)"
+        : `Pages builds unavailable (${pagesBuilds.error || "check token"})`,
+    );
+  }
+  if (!doData.available) footerNotes.push("Durable Objects analytics unavailable");
+  if (!aiData.available) footerNotes.push("Workers AI analytics unavailable");
 
   const headroomTop = quotas.slice(0, 5);
 
@@ -505,8 +668,8 @@ function renderOverview(data, quotas) {
         </table>
       </div>
       <div class="unused-note">
-        <span>Zero usage detected: ${esc(data.meta.unusedServices.join(", "))}</span>
-        <span class="mono">Source: Cloudflare GraphQL Analytics</span>
+        <span>${esc(footerNotes.length ? footerNotes.join(" · ") : "All tracked services active")}</span>
+        <span class="mono">Source: Cloudflare GraphQL Analytics${pagesBuilds.available ? " & Pages API" : ""}</span>
       </div>
     </div>
   `;
@@ -523,6 +686,9 @@ function renderOverview(data, quotas) {
 function renderServices(data) {
   const panel = document.querySelector('[data-panel="services"]');
   const kvWritesToday = (data.kv.today.write || 0) + (data.kv.today.delete || 0) + (data.kv.today.list || 0);
+  const doData = getDurableObjects(data);
+  const aiData = getWorkersAi(data);
+  const pagesBuilds = getPagesBuilds(data);
 
   panel.innerHTML = `
     <div class="two-col">
@@ -593,7 +759,7 @@ function renderServices(data) {
         <div class="kv-list">
           ${data.kv.namespaces.length ? data.kv.namespaces.map((ns) => `
             <div class="kv-item">
-              <span class="kv-key mono">${shortId(ns.namespaceId)}</span>
+              <span class="kv-key mono">${esc(shortId(ns.namespaceId))}</span>
               <span class="kv-val">${fmtInt(ns.keyCount)} keys · ${fmtBytes(ns.byteCount)}</span>
             </div>
           `).join("") : `<div class="kv-item"><span class="kv-key">No KV namespaces detected</span><span class="kv-val">-</span></div>`}
@@ -618,11 +784,98 @@ function renderServices(data) {
         <div class="kv-list">
           ${data.d1.databases.length ? data.d1.databases.map((db) => `
             <div class="kv-item">
-              <span class="kv-key mono">${shortId(db.databaseId)}</span>
+              <span class="kv-key mono">${esc(shortId(db.databaseId))}</span>
               <span class="kv-val">${fmtBytes(db.sizeBytes)} / 500 MB max</span>
             </div>
           `).join("") : `<div class="kv-item"><span class="kv-key">No D1 databases detected</span><span class="kv-val">-</span></div>`}
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Durable Objects</h2>
+            <span class="card-meta">Daily UTC reset · SQLite-backed free tier</span>
+          </div>
+          <span class="tag-inline">${doData.available ? `${fmtGbS(doData.today.durationGbS)} / 13K GB-s` : "Unavailable"}</span>
+        </div>
+        ${doData.available ? `
+          <div class="kv-list">
+            <div class="kv-item"><span class="kv-key">Duration today</span><span class="kv-val">${fmtGbS(doData.today.durationGbS)} / 13,000 GB-s</span></div>
+            <div class="kv-item"><span class="kv-key">SQLite rows read today</span><span class="kv-val">${fmtInt(doData.today.rowsRead)} / 5,000,000</span></div>
+            <div class="kv-item"><span class="kv-key">SQLite rows written today</span><span class="kv-val">${fmtInt(doData.today.rowsWritten)} / 100,000</span></div>
+            <div class="kv-item"><span class="kv-key">Peak duration day (30d)</span><span class="kv-val">${fmtGbS(doData.peakDurationDay.durationGbS)}${doData.peakDurationDay.date !== "-" ? ` (${fmtDateShort(doData.peakDurationDay.date)})` : ""}</span></div>
+            <div class="kv-item"><span class="kv-key">Peak SQLite reads (30d)</span><span class="kv-val">${fmtInt(doData.peakReadDay.rowsRead)}${doData.peakReadDay.date !== "-" ? ` (${fmtDateShort(doData.peakReadDay.date)})` : ""}</span></div>
+            <div class="kv-item"><span class="kv-key">SQLite storage</span><span class="kv-val">${fmtBytes(doData.totalBytes)} / 5 GB</span></div>
+          </div>
+          <div class="sub-heading">Namespaces</div>
+          <div class="kv-list">
+            ${doData.namespaces.length ? doData.namespaces.map((ns) => `
+              <div class="kv-item">
+                <span class="kv-key">${ns.scriptName ? `${esc(ns.scriptName)} <span class="card-meta mono">· ${esc(shortId(ns.namespaceId))}</span>` : `<span class="mono">${esc(shortId(ns.namespaceId))}</span>`}</span>
+                <span class="kv-val">${fmtGbS(ns.monthDurationGbS)} · ${fmtTick(ns.monthRowsRead)} reads</span>
+              </div>
+            `).join("") : `<div class="kv-item"><span class="kv-key">No Durable Objects activity detected</span><span class="kv-val">-</span></div>`}
+          </div>
+        ` : `<p class="card-meta" style="margin:0">${esc(doData.error || "Durable Objects analytics unavailable.")}</p>`}
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Workers AI</h2>
+            <span class="card-meta">Daily UTC reset · 10,000 neurons/day</span>
+          </div>
+          <span class="tag-inline">${aiData.available ? `${fmtNum(aiData.today.neurons)} / 10,000` : "Unavailable"}</span>
+        </div>
+        ${aiData.available ? `
+          <div class="kv-list">
+            <div class="kv-item"><span class="kv-key">Neurons today</span><span class="kv-val">${fmtNum(aiData.today.neurons)} / 10,000</span></div>
+            <div class="kv-item"><span class="kv-key">Neurons (month)</span><span class="kv-val">${fmtNum(aiData.month.neurons)}</span></div>
+            <div class="kv-item"><span class="kv-key">Inferences today / month</span><span class="kv-val">${fmtInt(aiData.today.requests)} / ${fmtInt(aiData.month.requests)}</span></div>
+            <div class="kv-item"><span class="kv-key">Peak neuron day (30d)</span><span class="kv-val">${fmtNum(aiData.peakDay.neurons)}${aiData.peakDay.date !== "-" ? ` (${fmtDateShort(aiData.peakDay.date)})` : ""}</span></div>
+          </div>
+          <div class="sub-heading">Models (month)</div>
+          <div class="kv-list">
+            ${aiData.models.length ? aiData.models.map((m) => `
+              <div class="kv-item">
+                <span class="kv-key mono">${esc(m.modelId)}</span>
+                <span class="kv-val">${fmtNum(m.monthNeurons)} neurons · ${fmtInt(m.requests)} req</span>
+              </div>
+            `).join("") : `<div class="kv-item"><span class="kv-key">No Workers AI inferences this month</span><span class="kv-val">-</span></div>`}
+          </div>
+        ` : `<p class="card-meta" style="margin:0">${esc(aiData.error || "Workers AI analytics unavailable.")}</p>`}
+      </div>
+
+      <div class="card span-full">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Pages Builds</h2>
+            <span class="card-meta">Monthly allowance · 500 Git builds/month</span>
+          </div>
+          <span class="tag-inline">${pagesBuilds.available ? `${fmtInt(pagesBuilds.monthBuilds)}${pagesBuilds.truncated ? "+" : ""} / 500 builds` : pagesBuilds.reason === "missing-permission" ? "Pages Read needed" : "Unavailable"}</span>
+        </div>
+        ${pagesBuilds.available ? `
+          <div class="service-split">
+            <div class="kv-list">
+              <div class="kv-item"><span class="kv-key">Builds this month</span><span class="kv-val">${fmtInt(pagesBuilds.monthBuilds)}${pagesBuilds.truncated ? "+" : ""} / 500</span></div>
+              <div class="kv-item"><span class="kv-key">Direct uploads (exempt)</span><span class="kv-val">${fmtInt(pagesBuilds.monthDirectUploads)}</span></div>
+              <div class="kv-item"><span class="kv-key">Skipped deployments</span><span class="kv-val">${fmtInt(pagesBuilds.monthSkipped)}</span></div>
+              <div class="kv-item"><span class="kv-key">Total deployments (month)</span><span class="kv-val">${fmtInt(pagesBuilds.monthDeployments)}</span></div>
+            </div>
+            <div>
+              <div class="sub-heading">Projects</div>
+              <div class="kv-list">
+                ${pagesBuilds.projects.length ? pagesBuilds.projects.map((p) => `
+                  <div class="kv-item">
+                    <span class="kv-key">${esc(p.name)} <span class="card-meta">· ${esc(p.sourceType === "direct-upload" ? "Direct Upload" : p.sourceType)}</span></span>
+                    <span class="kv-val">${fmtInt(p.monthBuilds)} builds · ${fmtInt(p.monthDeployments)} deploys</span>
+                  </div>
+                `).join("") : `<div class="kv-item"><span class="kv-key">No Pages projects detected</span><span class="kv-val">-</span></div>`}
+              </div>
+            </div>
+          </div>
+        ` : `<p class="card-meta" style="margin:0">${esc(pagesBuilds.error || "Add Account → Cloudflare Pages → Read to your token to track monthly builds.")}</p>`}
       </div>
     </div>
   `;
@@ -691,6 +944,9 @@ function renderDomains(data) {
 function renderStayFree(data) {
   const panel = document.querySelector('[data-panel="stay-free"]');
   const primaryZone = data.zones[0];
+  const doData = getDurableObjects(data);
+  const aiData = getWorkersAi(data);
+  const pagesBuilds = getPagesBuilds(data);
   const leadWorker = data.workers.cpuLeadScript || data.workers.scripts.find((s) => s.type === "Worker")?.name;
   const workerTitle = leadWorker ? `Keep ${esc(leadWorker)} P99 below 10 ms` : "Keep Worker P99 CPU below 10 ms";
   const bucketLabel = data.r2.buckets.length === 1
@@ -754,6 +1010,33 @@ function renderStayFree(data) {
         </div>
         <span class="guide-metric">${fmtBytes(data.r2.totalBytes)} / 10 GB</span>
       </div>
+
+      <div class="guide-row">
+        <span class="guide-tag">Durable Objects</span>
+        <div class="guide-body">
+          <h3>Don't hold outbound WebSockets open inside a Durable Object</h3>
+          <p>Outbound WebSockets (the DO acting as client) can't hibernate, so one always-open connection pins the object in memory for ~11,059 GB-s/day (~85% of the 13,000 GB-s free allowance). Open outbound sockets on demand or poll from an alarm instead, use <code>ctx.acceptWebSocket()</code> hibernation for inbound clients, and index SQLite filter columns to stay under 5M rows read/day.${doData.available && doData.peakDurationDay.date !== "-" ? ` Your 30-day peak was ${fmtGbS(doData.peakDurationDay.durationGbS)} on ${fmtDateShort(doData.peakDurationDay.date)} (${fmtPct(doData.peakDurationDay.durationGbS, LIMITS.doDailyDurationGbS)}).` : ""}</p>
+        </div>
+        <span class="guide-metric">${doData.available ? `${fmtGbS(doData.today.durationGbS)} / 13K` : "Unavailable"}</span>
+      </div>
+
+      <div class="guide-row">
+        <span class="guide-tag">Workers AI</span>
+        <div class="guide-body">
+          <h3>Cache repeat inferences against the 10K neurons/day cap</h3>
+          <p>Workers AI cuts off free-tier requests with a rate-limit error once your account crosses 10,000 neurons in a UTC day. Cache deterministic embeddings or prompts in KV/R2 and prefer smaller quantized models for high-frequency endpoints.</p>
+        </div>
+        <span class="guide-metric">${aiData.available ? `${fmtNum(aiData.today.neurons)} / 10K` : "Unavailable"}</span>
+      </div>
+
+      <div class="guide-row">
+        <span class="guide-tag">Pages builds</span>
+        <div class="guide-body">
+          <h3>Keep Git-triggered builds under 500/month</h3>
+          <p>Only Cloudflare-hosted builds count toward the 500/month free cap—Direct Uploads via <code>wrangler pages deploy</code> and skipped commits (build watch paths or <code>[skip ci]</code>) are exempt.${pagesBuilds.available ? ` You have used ${fmtInt(pagesBuilds.monthBuilds)} builds${pagesBuilds.monthDirectUploads ? ` alongside ${fmtInt(pagesBuilds.monthDirectUploads)} exempt direct uploads` : ""} this month.` : " Add Account → Cloudflare Pages → Read to your token to track this live."}</p>
+        </div>
+        <span class="guide-metric">${pagesBuilds.available ? `${fmtInt(pagesBuilds.monthBuilds)} / 500` : "Needs scope"}</span>
+      </div>
     </div>
 
     <div class="card">
@@ -764,7 +1047,7 @@ function renderStayFree(data) {
         </div>
       </div>
       <p class="card-meta" style="margin:0">
-        Create a read-only Cloudflare API token with Account Analytics (Read), Zone Analytics (Read), Zone (Read), and DNS (Read), then save it in <code>.env</code>.
+        Create a read-only Cloudflare API token with Account Analytics (Read), Zone Analytics (Read), Zone (Read), DNS (Read), and optionally Cloudflare Pages (Read) for monthly Pages build tracking, then save it in <code>.env</code>.
       </p>
       <pre class="code-block">cp .env.example .env
 # Add CLOUDFLARE_API_TOKEN=...

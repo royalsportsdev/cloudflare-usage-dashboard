@@ -64,6 +64,17 @@ const server = http.createServer(async (req, res) => {
       });
       fs.writeFileSync(dataPath, JSON.stringify(live, null, 2));
       live.liveRefreshEnabled = true;
+      const notices = [];
+      if (live.pagesBuilds && !live.pagesBuilds.available) {
+        notices.push(`Pages monthly builds skipped: ${live.pagesBuilds.error}`);
+      }
+      if (live.durableObjects && !live.durableObjects.available) {
+        notices.push(`Durable Objects analytics unavailable: ${live.durableObjects.error}`);
+      }
+      if (live.workersAi && !live.workersAi.available) {
+        notices.push(`Workers AI analytics unavailable: ${live.workersAi.error}`);
+      }
+      if (notices.length) live.refreshNotice = notices.join(" ");
       return sendJson(res, 200, live);
     } catch (err) {
       return sendJson(res, 502, { error: String(err.message || err) });
