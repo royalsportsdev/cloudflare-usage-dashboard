@@ -1,0 +1,12 @@
+{
+  "name": "cloudflare-usage-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "refresh": "node lib/refresh.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
