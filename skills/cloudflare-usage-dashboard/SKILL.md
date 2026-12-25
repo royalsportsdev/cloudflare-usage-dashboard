@@ -95,7 +95,7 @@ to pull a new live snapshot when `CLOUDFLARE_API_TOKEN` is set in `.env`.
 When adding another Cloudflare service to the dashboard:
 
 1. Add the GraphQL Analytics or read-only REST query and aggregation in `lib/cloudflare.mjs`.
-2. Add the free-tier limit constants and quota rows in `public/app.js` (`LIMITS`, `buildQuotas`, `renderServices`, and `renderStayFree`), following `heydamir/unslop` design guidelines.
+2. Add the free-tier limit constants and quota rows in `public/app.js` (`LIMITS`, `buildQuotas`, `renderServices`, and `renderStayFree`).
 3. Update the sample payload in `data/usage.json` with anonymized, internally consistent demo figures.
 4. Keep all `*.md` docs (`README.md`, `AGENTS.md`, and `skills/cloudflare-usage-dashboard/SKILL.md`) and `.env.example` in sync.
 5. Validate syntax with `node --check server.mjs lib/cloudflare.mjs lib/refresh.mjs public/app.js`.
