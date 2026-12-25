@@ -2,10 +2,11 @@
 name: cloudflare-usage-dashboard
 description: >-
   Check Cloudflare free-tier usage and headroom, pull live snapshots from the
-  Cloudflare GraphQL Analytics API, or launch the local Cloudflare Usage
-  Dashboard. Use when the user asks how close their Cloudflare account is to
-  free-tier limits, wants to inspect Workers, Pages, KV, D1, R2, or Zone
-  quotas, or wants to run or extend the local usage dashboard.
+  Cloudflare GraphQL Analytics and Pages APIs, or launch the local Cloudflare
+  Usage Dashboard. Use when the user asks how close their Cloudflare account is
+  to free-tier limits, wants to inspect Workers, Pages (Functions and monthly
+  builds), Durable Objects, Workers AI, KV, D1, R2, or Zone quotas, or wants to
+  run or extend the local usage dashboard.
 ---
 
 # Cloudflare Usage Dashboard Skill
@@ -19,6 +20,7 @@ quota snapshots, or run the local dashboard on `http://127.0.0.1:4173`.
 - **Read-only Cloudflare API token** (only required for live data; sample data
   works out of the box) with scopes:
   - Account -> Account Analytics -> Read
+  - Account -> Cloudflare Pages -> Read (optional, for monthly Pages builds)
   - Zone -> Analytics -> Read
   - Zone -> Zone -> Read
   - Zone -> DNS -> Read
@@ -67,6 +69,9 @@ Read `data/usage.json` and report the tightest quotas first against Cloudflare's
 free-tier caps:
 
 - **Workers & Pages Functions:** shared `100,000` requests/day (UTC), `10 ms` CPU time/request (check `workers.cpuP99Ms`)
+- **Cloudflare Pages Builds:** `500` Git builds/month (Direct Uploads exempt; requires optional `Cloudflare Pages -> Read` scope)
+- **Durable Objects:** `13,000 GB-s`/day duration, `5,000,000` SQLite rows read/day, `100,000` SQLite rows written/day, `5 GB` SQLite storage
+- **Workers AI:** `10,000` neurons/day (UTC)
 - **Workers KV:** `100,000` reads/day, `1,000` writes + deletes + lists/day (UTC), `1 GB` total storage
 - **D1:** `5,000,000` rows read/day, `100,000` rows written/day (UTC), `5 GB` account storage (`500 MB`/DB)
 - **R2:** `10,000,000` Class B reads/month, `1,000,000` Class A writes & lists/month, `10 GB` storage
@@ -89,7 +94,8 @@ to pull a new live snapshot when `CLOUDFLARE_API_TOKEN` is set in `.env`.
 
 When adding another Cloudflare service to the dashboard:
 
-1. Add the GraphQL Analytics query and aggregation in `lib/cloudflare.mjs`.
-2. Add the free-tier limit constants and quota rows in `public/app.js` (`LIMITS`, `buildQuotas`, `renderServices`, and `renderStayFree`).
-3. Update the sample payload in `data/usage.json` with anonymized demo figures.
-4. Validate syntax with `node --check server.mjs lib/cloudflare.mjs lib/refresh.mjs public/app.js`.
+1. Add the GraphQL Analytics or read-only REST query and aggregation in `lib/cloudflare.mjs`.
+2. Add the free-tier limit constants and quota rows in `public/app.js` (`LIMITS`, `buildQuotas`, `renderServices`, and `renderStayFree`), following `heydamir/unslop` design guidelines.
+3. Update the sample payload in `data/usage.json` with anonymized, internally consistent demo figures.
+4. Keep all `*.md` docs (`README.md`, `AGENTS.md`, and `skills/cloudflare-usage-dashboard/SKILL.md`) and `.env.example` in sync.
+5. Validate syntax with `node --check server.mjs lib/cloudflare.mjs lib/refresh.mjs public/app.js`.
