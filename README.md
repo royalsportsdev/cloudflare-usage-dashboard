@@ -10,7 +10,7 @@ A calm, zero-dependency usage dashboard tracking how close your Cloudflare servi
 npm start
 ```
 
-Open `http://localhost:4173`. It immediately renders the sample snapshot in `data/usage.json` (and switches to your live metrics once refreshed via Cloudflare GraphQL Analytics).
+Open `http://localhost:4173`. It immediately renders the bundled sample snapshot in `lib/sample-usage.json` and switches to your live metrics in `data/usage.json` (gitignored) once refreshed via Cloudflare GraphQL Analytics.
 
 ## Live refresh setup
 
@@ -24,6 +24,19 @@ To pull fresh data whenever you click **Refresh** or run `npm run refresh`:
    - Zone → DNS → Read
 2. Copy `.env.example` to `.env` and fill in `CLOUDFLARE_API_TOKEN`.
 3. Restart `npm start` or run `npm run refresh`.
+   - While `npm start` is running with a token configured, an in-process periodic poller refreshes every `15` minutes (`POLL_INTERVAL_MINUTES=15`, set `0` to disable) and appends local odometer snapshots to `data/history.json` (gitignored).
+   - For OS cron alerting, pass `--fail-on-critical` (`npm run refresh -- --fail-on-critical`) to exit with status `2` whenever a resettable quota hits critical or exhausted burn rate.
+
+## Burn-rate forecasting
+
+![Burn-rate alerts and urgency-ranked headroom](./assets/burn-rate-forecaster.jpg)
+
+Inspired by SRE multi-window burn-rate alerting, the local-first forecaster ranks resettable daily and monthly quotas by **urgency** rather than raw percent consumed:
+
+- **Normalized burn rate (`1.0x` = steady pace to reset):** Consuming 70% in hour 1 (`16.8x` burn, projected dry in ~26m) triggers a **Critical** alert, while having 20% left in hour 23 (`0.8x` burn, projected safe through reset) stays **On track**.
+- **Last-hour burn rate (`%/hr` and `units/hr`):** Combines live Cloudflare 1-hour GraphQL/Pages lookbacks (clamped to the current UTC reset window) with local odometer deltas in `data/history.json`, handling UTC rollovers and missed poll gaps without false spikes.
+- **Weekday vs. weekend `p10`/`p50`/`p90` forecast:** Learns separate weekday and weekend usage distributions from 30-day history and local polls to project remaining quota at reset and estimated exhaustion time.
+- **Static limits stay static:** Workers CPU P99 latency and storage byte limits use threshold alerts instead of reset-window burn math.
 
 ## What is tracked
 
