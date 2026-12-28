@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "refresh": "node lib/refresh.mjs"
+    "refresh": "node lib/refresh.mjs",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"

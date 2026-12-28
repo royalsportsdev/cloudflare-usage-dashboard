@@ -1,3 +1,5 @@
+import { buildForecast, formatRunwayHours, SEVERITY_RANK } from "/lib/burn-rate.mjs";
+
 const LIMITS = {
   workersDailyReq: 100_000,
   workersCpuMs: 10,
@@ -39,6 +41,7 @@ let state = {
   data: null,
   view: "overview",
   metric: "zoneRequests",
+  expandedQuota: null,
 };
 
 const fmtInt = (n) => new Intl.NumberFormat("en-US").format(Math.round(n || 0));
@@ -51,6 +54,40 @@ function fmtNum(n) {
 }
 
 const fmtGbS = (n) => `${fmtNum(n)} GB-s`;
+
+function fmtCompactInt(n) {
+  const val = Number(n) || 0;
+  if (val >= 1_000_000) {
+    const m = val / 1_000_000;
+    return `${m >= 10 || Number.isInteger(m) ? Math.round(m) : m.toFixed(1)}M`;
+  }
+  if (val >= 100_000) {
+    const k = val / 1_000;
+    return `${Math.round(k)}K`;
+  }
+  return fmtInt(val);
+}
+
+function fmtCompactUsage(usedLabel, limitLabel, used, limit) {
+  if (limit >= 1_000_000 && !/[a-z]/i.test(usedLabel)) {
+    return `${fmtCompactInt(used)} / ${limitLabel}`;
+  }
+  return `${usedLabel} / ${limitLabel}`;
+}
+
+function fmtUtcClock(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "-";
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
+}
+
+function fmtPctWhole(pct) {
+  const val = Number(pct) || 0;
+  if (val === 0) return "0%";
+  if (val < 1) return "<1%";
+  return `${Math.round(val)}%`;
+}
 
 function fmtMetricVal(n, metric) {
   return metric?.decimal ? fmtNum(n) : fmtInt(n);
@@ -135,10 +172,48 @@ function fmtMonthLabel(isoDate) {
   return d.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-function fmtSynced(meta) {
-  if (meta?.source === "sample") return "Sample snapshot";
-  const d = new Date(meta?.fetchedAt);
-  return `Synced ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+function fmtBurnRate(rate) {
+  const val = Number(rate) || 0;
+  if (val === 0) return "0x";
+  if (val < 0.1) return "<0.1x";
+  if (val < 10) return `${val.toFixed(1)}x`;
+  return `${Math.round(val)}x`;
+}
+
+function fmtPctHr(pctPerHr) {
+  const val = Number(pctPerHr) || 0;
+  if (val === 0) return "0%/hr";
+  if (val < 0.1) return "<0.1%/hr";
+  if (val < 10) return `${val.toFixed(1)}%/hr`;
+  return `${Math.round(val)}%/hr`;
+}
+
+function fmtSynced(data) {
+  const meta = data?.meta;
+  const base = meta?.source === "sample"
+    ? "Sample snapshot"
+    : `Synced ${new Date(meta?.fetchedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+  if (data?.poller?.enabled) {
+    return `${base} · Poll ${data.poller.intervalMinutes}m`;
+  }
+  return base;
+}
+
+function getForecast(data) {
+  if (data?.forecast?.quotas) return data.forecast;
+  return buildForecast(data, { samples: [] });
+}
+
+function statusForQuota(q) {
+  if (q.forecast) {
+    if (q.forecast.windowRolledOver) return { label: "Reset pending", cls: "ok" };
+    const sev = q.forecast.severity;
+    if (sev === "exhausted") return { label: "Exhausted", cls: "high" };
+    if (sev === "critical") return { label: "Critical", cls: "high" };
+    if (sev === "warning") return { label: "Watch", cls: "accent" };
+    return { label: "On track", cls: "ok" };
+  }
+  return statusForPct(q.pct);
 }
 
 function plural(count, singular, pluralForm = `${singular}s`) {
@@ -168,6 +243,7 @@ function buildQuotas(data) {
   const kvWritesToday = (data.kv.today.write || 0) + (data.kv.today.delete || 0) + (data.kv.today.list || 0);
   const leadWorker = data.workers.cpuLeadScript || data.workers.scripts.find((s) => s.type === "Worker")?.name;
   const topClassA = data.r2.month.breakdownA?.[0]?.action;
+  const forecastMap = getForecast(data).quotas || {};
   const rows = [
     {
       service: "Workers",
@@ -190,6 +266,7 @@ function buildQuotas(data) {
       note: `${fmtInt(data.r2.totalObjects)} objects`,
     },
     {
+      forecastId: "kv_writes",
       service: "KV",
       resource: "Writes, deletes, lists",
       period: "Daily UTC",
@@ -200,6 +277,7 @@ function buildQuotas(data) {
       note: `Peak ${fmtInt(data.kv.peakWriteDay.writes)} on ${fmtDateShort(data.kv.peakWriteDay.date)}`,
     },
     {
+      forecastId: "r2_class_b",
       service: "R2",
       resource: "Class B reads",
       period: "Monthly",
@@ -210,6 +288,7 @@ function buildQuotas(data) {
       note: "Zero egress fee",
     },
     {
+      forecastId: "d1_rows_read",
       service: "D1",
       resource: "Rows read",
       period: "Daily UTC",
@@ -220,6 +299,7 @@ function buildQuotas(data) {
       note: `Peak ${fmtTick(data.d1.peakReadDay.rowsRead)} on ${fmtDateShort(data.d1.peakReadDay.date)}`,
     },
     {
+      forecastId: "workers_requests",
       service: "Workers & Pages",
       resource: "Invocations (shared pool)",
       period: "Daily UTC",
@@ -230,6 +310,7 @@ function buildQuotas(data) {
       note: `${fmtInt(data.workers.todayWorkers)} Worker · ${fmtInt(data.workers.todayPages)} Pages`,
     },
     {
+      forecastId: "kv_reads",
       service: "KV",
       resource: "Reads",
       period: "Daily UTC",
@@ -260,6 +341,7 @@ function buildQuotas(data) {
       note: `${fmtInt(data.kv.totalKeys)} keys · ${plural(data.kv.namespaces.length, "namespace")}`,
     },
     {
+      forecastId: "r2_class_a",
       service: "R2",
       resource: "Class A writes & lists",
       period: "Monthly",
@@ -270,6 +352,7 @@ function buildQuotas(data) {
       note: topClassA ? `Top op: ${topClassA}` : "Writes & lists",
     },
     {
+      forecastId: "d1_rows_written",
       service: "D1",
       resource: "Rows written",
       period: "Daily UTC",
@@ -285,6 +368,7 @@ function buildQuotas(data) {
   if (doData.available) {
     rows.push(
       {
+        forecastId: "do_duration_gbs",
         service: "Durable Objects",
         resource: "Duration",
         period: "Daily UTC",
@@ -297,6 +381,7 @@ function buildQuotas(data) {
           : "No duration recorded",
       },
       {
+        forecastId: "do_rows_read",
         service: "Durable Objects",
         resource: "SQLite rows read",
         period: "Daily UTC",
@@ -309,6 +394,7 @@ function buildQuotas(data) {
           : "SQLite-backed DOs",
       },
       {
+        forecastId: "do_rows_written",
         service: "Durable Objects",
         resource: "SQLite rows written",
         period: "Daily UTC",
@@ -334,6 +420,7 @@ function buildQuotas(data) {
   const aiData = getWorkersAi(data);
   if (aiData.available) {
     rows.push({
+      forecastId: "workers_ai_neurons",
       service: "Workers AI",
       resource: "Neurons",
       period: "Daily UTC",
@@ -350,6 +437,7 @@ function buildQuotas(data) {
   const pagesBuilds = getPagesBuilds(data);
   if (pagesBuilds.available) {
     rows.push({
+      forecastId: "pages_builds",
       service: "Pages",
       resource: "Monthly builds",
       period: "Monthly",
@@ -364,8 +452,13 @@ function buildQuotas(data) {
   }
 
   return rows
-    .map((r) => ({ ...r, pct: (r.used / r.limit) * 100 }))
-    .sort((a, b) => b.pct - a.pct);
+    .map((r) => {
+      const pct = (r.used / r.limit) * 100;
+      const forecast = r.forecastId ? (forecastMap[r.forecastId] || null) : null;
+      const urgencyScore = forecast ? forecast.urgencyScore : Math.min(100, pct);
+      return { ...r, pct, forecast, urgencyScore };
+    })
+    .sort((a, b) => b.urgencyScore - a.urgencyScore || b.pct - a.pct);
 }
 
 function updateCountdown() {
@@ -526,35 +619,114 @@ function niceCeiling(v) {
 
 function renderOverview(data, quotas) {
   const panel = document.querySelector('[data-panel="overview"]');
-  const kvWritesToday = (data.kv.today.write || 0) + (data.kv.today.delete || 0) + (data.kv.today.list || 0);
   const storagePct = (data.r2.totalBytes / LIMITS.r2StorageBytes) * 100;
   const chart = renderChart(data.dailySeries, state.metric);
   const doData = getDurableObjects(data);
   const aiData = getWorkersAi(data);
   const pagesBuilds = getPagesBuilds(data);
+  const forecast = getForecast(data);
+
+  const flowItems = Object.values(forecast.quotas || {});
+  const burnAlerts = flowItems
+    .filter((q) => SEVERITY_RANK[q.severity] >= SEVERITY_RANK.warning)
+    .sort((a, b) => b.urgencyScore - a.urgencyScore || b.burnRate - a.burnRate);
+  const topBurn = forecast.topBurnId ? forecast.quotas?.[forecast.topBurnId] : null;
+  const topBurnTone = !topBurn || topBurn.windowRolledOver
+    ? ""
+    : topBurn.severity === "critical" || topBurn.severity === "exhausted"
+      ? "high"
+      : topBurn.severity === "warning"
+        ? "accent"
+        : "";
+  const topBurnSub = (!topBurn || topBurn.windowRolledOver)
+    ? ((forecast.dailyRolledOver || forecast.monthlyRolledOver) ? "Window reset · refresh for live pace" : "All resettable quotas on track")
+    : topBurn.burnRate === 0
+      ? "All resettable quotas on track"
+      : topBurn.exhausted
+        ? `${topBurn.service} · exhausted`
+        : topBurn.willExhaustEarly && topBurn.hoursToExhaustion !== null
+          ? `${topBurn.service} · dry in ${formatRunwayHours(topBurn.hoursToExhaustion)}`
+          : `${topBurn.service} · ${fmtPctWhole(topBurn.projectedRemainingPct.p50)} left at reset`;
 
   const footerNotes = [];
   if (data.meta.unusedServices?.length) {
-    footerNotes.push(`Zero usage detected: ${data.meta.unusedServices.join(", ")}`);
+    footerNotes.push(`Zero usage: ${data.meta.unusedServices.join(", ")}`);
+  }
+  if (forecast.patternSource && forecast.patternSource !== "cold-start") {
+    footerNotes.push(`${forecast.patternSource} baseline (${forecast.patternSampleDays}d)`);
+  }
+  if (forecast.pollGapDetected && forecast.maxGapHours) {
+    footerNotes.push(`Poll gap ${forecast.maxGapHours}h`);
+  }
+  if (forecast.dailyRolledOver || forecast.monthlyRolledOver) {
+    footerNotes.push("Window rolled over · refresh for current window");
+  } else if (forecast.stale && forecast.snapshotAgeHours) {
+    footerNotes.push(`Snapshot ${forecast.snapshotAgeHours}h old`);
   }
   if (!pagesBuilds.available) {
     footerNotes.push(
       pagesBuilds.reason === "missing-permission"
-        ? "Pages builds skipped (add Account → Cloudflare Pages → Read to token)"
-        : `Pages builds unavailable (${pagesBuilds.error || "check token"})`,
+        ? "Pages builds skipped (needs Pages Read scope)"
+        : `Pages builds unavailable`,
     );
   }
-  if (!doData.available) footerNotes.push("Durable Objects analytics unavailable");
-  if (!aiData.available) footerNotes.push("Workers AI analytics unavailable");
+  if (!doData.available) footerNotes.push("Durable Objects unavailable");
+  if (!aiData.available) footerNotes.push("Workers AI unavailable");
 
   const headroomTop = quotas.slice(0, 5);
 
+  const alertSummaryParts = [];
+  if (forecast.criticalCount > 0) alertSummaryParts.push(`${forecast.criticalCount} critical`);
+  if (forecast.warningCount > 0) alertSummaryParts.push(`${forecast.warningCount} watch`);
+
+  const burnAlertBanner = burnAlerts.length
+    ? `
+      <div class="card burn-banner" role="status">
+        <div class="burn-banner-head">
+          <div class="burn-banner-title">
+            <span class="status-dot ${forecast.criticalCount > 0 ? "high" : "accent"}" aria-hidden="true"></span>
+            <span>Burn-rate alerts</span>
+          </div>
+          <span class="card-meta mono">${esc(alertSummaryParts.join(" · "))}</span>
+        </div>
+        <div class="burn-alert-list">
+          ${burnAlerts.slice(0, 4).map((a) => {
+            const dotCls = a.severity === "critical" || a.severity === "exhausted" ? "high" : "accent";
+            const isActive = state.expandedQuota === a.id;
+            const etaText = a.exhausted
+              ? "Exhausted"
+              : a.willExhaustEarly && a.hoursToExhaustion !== null
+                ? `Dry in ${formatRunwayHours(a.hoursToExhaustion)}`
+                : `${fmtPctWhole(a.projectedRemainingPct.p50)} left at reset`;
+            return `
+              <button class="burn-alert-row ${isActive ? "active" : ""}" type="button" data-jump-quota="${esc(a.id)}" aria-label="${esc(`Inspect ${a.service} ${a.resource}: ${fmtBurnRate(a.burnRate)} pace, ${etaText}`)}">
+                <span class="burn-alert-name">
+                  <span class="status-dot ${dotCls}" aria-hidden="true"></span>
+                  <span class="item-title-truncate"><span>${esc(a.service)}</span> <span class="row-sub">· ${esc(a.resource)}</span></span>
+                </span>
+                <span class="mono burn-alert-meta">${fmtBurnRate(a.burnRate)} pace</span>
+                <span class="mono burn-alert-eta ${dotCls}">${esc(etaText)}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `
+    : "";
+
   panel.innerHTML = `
+    ${burnAlertBanner}
+
     <div class="stats-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Peak burn rate</span>
+        <span class="stat-value ${topBurnTone}">${topBurn && !topBurn.windowRolledOver ? fmtBurnRate(topBurn.burnRate) : "0x"}</span>
+        <span class="stat-sub">${esc(topBurnSub)}</span>
+      </div>
       <div class="card stat-card">
         <span class="stat-label">Worker CPU P99</span>
         <span class="stat-value ${data.workers.cpuP99Ms >= 5 ? "accent" : ""}">${data.workers.cpuP99Ms.toFixed(2)} ms</span>
-        <span class="stat-sub">vs 10 ms free limit · P50 ${data.workers.cpuP50Ms.toFixed(2)} ms</span>
+        <span class="stat-sub">of 10 ms limit · P50 ${data.workers.cpuP50Ms.toFixed(2)} ms</span>
       </div>
       <div class="card stat-card">
         <span class="stat-label">R2 storage</span>
@@ -565,11 +737,6 @@ function renderOverview(data, quotas) {
         <span class="stat-label">Requests today</span>
         <span class="stat-value">${fmtInt(data.workers.todayRequests)}</span>
         <span class="stat-sub">Workers + Pages · of 100,000 daily</span>
-      </div>
-      <div class="card stat-card">
-        <span class="stat-label">KV writes today</span>
-        <span class="stat-value">${fmtInt(kvWritesToday)}</span>
-        <span class="stat-sub">of 1,000 daily · peak ${fmtInt(data.kv.peakWriteDay.writes)} on ${fmtDateShort(data.kv.peakWriteDay.date)}</span>
       </div>
     </div>
 
@@ -593,27 +760,44 @@ function renderOverview(data, quotas) {
         <div class="card-header">
           <div>
             <h2 class="card-title">Free limit headroom</h2>
-            <span class="card-meta">Highest utilization first</span>
+            <span class="card-meta">Ranked by burn urgency · select to inspect</span>
           </div>
         </div>
         <div class="headroom-list">
           ${headroomTop.map((q, idx) => {
             const barWidth = q.pct === 0 ? 0 : Math.max(1.5, Math.min(100, q.pct));
-            const tone = idx === 0 || q.pct >= 50 ? "lead" : "";
+            const st = statusForQuota(q);
+            const tone = st.cls === "high" ? "high" : (st.cls === "accent" || (idx === 0 && q.urgencyScore >= 50)) ? "lead" : "";
+            const f = q.forecast;
+            const rowId = q.forecastId || `${q.service}:${q.resource}`;
+            const isActive = state.expandedQuota === rowId;
+            const usagePair = fmtCompactUsage(q.usedLabel, q.limitLabel, q.used, q.limit);
+            const subRight = f
+              ? (f.windowRolledOver
+                ? "Window reset"
+                : f.exhausted
+                  ? "Exhausted"
+                  : f.willExhaustEarly && f.hoursToExhaustion !== null && st.cls !== "ok"
+                    ? `Dry in ${formatRunwayHours(f.hoursToExhaustion)}`
+                    : "Safe through reset")
+              : q.period;
             return `
-              <div class="headroom-row">
-                <div class="headroom-top">
-                  <span class="headroom-name">${esc(q.service)} · ${esc(q.resource)}</span>
+              <button class="headroom-row ${isActive ? "active" : ""}" type="button" data-jump-quota="${esc(rowId)}" aria-label="${esc(`Jump to ${q.service} ${q.resource}: ${fmtPct(q.used, q.limit)}, ${st.label}, ${subRight}`)}">
+                <span class="headroom-top">
+                  <span class="headroom-name">
+                    <span class="status-dot ${st.cls}" aria-hidden="true"></span>
+                    <span class="item-title-truncate"><span>${esc(q.service)}</span> <span class="row-sub">· ${esc(q.resource)}</span></span>
+                  </span>
                   <span class="headroom-pct ${tone}">${fmtPct(q.used, q.limit)}</span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-fill ${tone}" style="width: ${barWidth}%"></div>
-                </div>
-                <div class="headroom-sub">
-                  <span>${esc(q.usedLabel)} / ${esc(q.limitLabel)}</span>
-                  <span>${esc(q.period)}</span>
-                </div>
-              </div>
+                </span>
+                <span class="bar-track" aria-hidden="true">
+                  <span class="bar-fill ${tone}" style="width: ${barWidth}%"></span>
+                </span>
+                <span class="headroom-sub">
+                  <span>${esc(usagePair)}</span>
+                  <span class="${f && f.willExhaustEarly && tone ? `tone-${tone}` : ""}">${esc(subRight)}</span>
+                </span>
+              </button>
             `;
           }).join("")}
         </div>
@@ -624,44 +808,113 @@ function renderOverview(data, quotas) {
       <div class="card-header">
         <div>
           <h2 class="card-title">Active quotas</h2>
-          <span class="card-meta">All measured services on the free tier</span>
+          <span class="card-meta">Ranked by urgency · select a row for full usage & forecast</span>
         </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="quota-table">
           <thead>
             <tr>
-              <th>Service</th>
-              <th>Metric</th>
-              <th>Window</th>
-              <th class="right">Used</th>
-              <th class="right">Free limit</th>
-              <th class="right">Utilization</th>
-              <th class="status-col">Status</th>
+              <th scope="col">Quota</th>
+              <th scope="col" class="right">Runway</th>
+              <th scope="col" class="right">Utilization</th>
+              <th scope="col" class="status-col">Status</th>
             </tr>
           </thead>
           <tbody>
-            ${quotas.map((q, idx) => {
-              const st = statusForPct(q.pct);
+            ${quotas.map((q) => {
+              const st = statusForQuota(q);
               const barW = q.pct === 0 ? 0 : Math.max(2, Math.min(100, q.pct));
+              const barCls = st.cls === "high" ? "high" : st.cls === "accent" ? "lead" : "";
+              const f = q.forecast;
+              const rowId = q.forecastId || `${q.service}:${q.resource}`;
+              const isExpanded = state.expandedQuota === rowId;
+              const usagePair = fmtCompactUsage(q.usedLabel, q.limitLabel, q.used, q.limit);
+
+              const runwayHtml = f
+                ? (f.windowRolledOver
+                  ? `<span class="muted-cell">Reset pending</span>`
+                  : f.exhausted
+                    ? `<span class="tone-high">Exhausted</span>`
+                    : f.willExhaustEarly && f.hoursToExhaustion !== null && st.cls !== "ok"
+                      ? `<span class="${st.cls === "high" ? "tone-high" : "tone-lead"}">Dry in ${esc(formatRunwayHours(f.hoursToExhaustion))}</span>`
+                      : `<span class="muted-cell">Safe</span>`)
+                : `<span class="muted-cell">Static cap</span>`;
+
+              const detailRow = isExpanded
+                ? (f
+                  ? `
+                    <tr class="quota-detail-row">
+                      <td colspan="4">
+                        <div class="quota-detail-grid">
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Usage (${esc(q.period)})</span>
+                            <span class="quota-detail-val mono">${esc(q.usedLabel)} / ${esc(q.limitLabel)}</span>
+                          </div>
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Burn pace (1h)</span>
+                            <span class="quota-detail-val mono">${f.windowRolledOver ? "Reset pending" : `${fmtBurnRate(f.burnRate)} · ${fmtPctHr(f.lastHourPctPerHr)} (${fmtNum(f.lastHourUnitsPerHr)} ${esc(f.unit)}/hr)`}</span>
+                          </div>
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Remaining at reset (p10 / p50 / p90)</span>
+                            <span class="quota-detail-val mono">${f.windowRolledOver ? "Refresh for new window" : `${f.projectedRemainingPct.p10}% / ${f.projectedRemainingPct.p50}% / ${f.projectedRemainingPct.p90}%`}</span>
+                          </div>
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Forecast & baseline</span>
+                            <span class="quota-detail-val mono">${f.windowRolledOver ? "Window rolled over" : f.exhausted ? "Limit reached" : f.willExhaustEarly && f.exhaustionAt ? `Est. dry ${fmtUtcClock(f.exhaustionAt)}` : `${formatRunwayHours(f.remainingHours)} to reset`} · ${esc(f.patternSource)}${f.patternSampleDays ? ` (${f.patternSampleDays}d)` : ""}${f.pollGap && f.gapHours ? ` · ${f.gapHours}h gap` : ""}</span>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  `
+                  : `
+                    <tr class="quota-detail-row">
+                      <td colspan="4">
+                        <div class="quota-detail-grid">
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Current / Limit</span>
+                            <span class="quota-detail-val mono">${esc(q.usedLabel)} / ${esc(q.limitLabel)}</span>
+                          </div>
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Window</span>
+                            <span class="quota-detail-val mono">${esc(q.period)}</span>
+                          </div>
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Details</span>
+                            <span class="quota-detail-val mono">${esc(q.note || usagePair)}</span>
+                          </div>
+                          <div class="quota-detail-item">
+                            <span class="quota-detail-label">Alert type</span>
+                            <span class="quota-detail-val mono">Static threshold cap</span>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  `)
+                : "";
+
               return `
-                <tr>
-                  <td class="primary-cell">${esc(q.service)}</td>
-                  <td>${esc(q.resource)}</td>
-                  <td class="mono">${esc(q.period)}</td>
-                  <td class="right mono">${esc(q.usedLabel)}</td>
-                  <td class="right mono">${esc(q.limitLabel)}</td>
+                <tr id="quota-row-${esc(rowId)}" class="quota-row quota-row-expandable ${isExpanded ? "selected" : ""}" data-quota-row="${esc(rowId)}" data-expandable="true">
+                  <td class="primary-cell">
+                    <button class="row-toggle" type="button" data-toggle-quota="${esc(rowId)}" aria-expanded="${isExpanded}">
+                      <svg class="row-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
+                      <span>${esc(q.service)}</span>
+                      <span class="row-sub">· ${esc(q.resource)}</span>
+                    </button>
+                  </td>
+                  <td class="right mono">${runwayHtml}</td>
                   <td class="right mono util-cell">
-                    <span class="mini-bar"><span class="${idx === 0 || q.pct >= 50 ? "lead" : ""}" style="width:${barW}%"></span></span>
+                    <span class="mini-bar"><span class="${barCls}" style="width:${barW}%"></span></span>
                     <span class="util-pct">${fmtPct(q.used, q.limit)}</span>
                   </td>
                   <td class="status-col">
                     <span class="status-cell">
                       <span class="status-dot ${st.cls}" aria-hidden="true"></span>
-                      ${st.label}
+                      ${esc(st.label)}
                     </span>
                   </td>
                 </tr>
+                ${detailRow}
               `;
             }).join("")}
           </tbody>
@@ -680,6 +933,38 @@ function renderOverview(data, quotas) {
       state.metric = btn.dataset.metric;
       renderOverview(state.data, buildQuotas(state.data));
     });
+  });
+  const toggleQuota = (id, restoreFocus) => {
+    state.expandedQuota = state.expandedQuota === id ? null : id;
+    renderOverview(state.data, buildQuotas(state.data));
+    if (restoreFocus) {
+      panel.querySelector(`[data-toggle-quota="${id.replace(/"/g, '\\"')}"]`)?.focus?.();
+    }
+  };
+  const jumpToQuota = (id) => {
+    const escapedId = id.replace(/"/g, '\\"');
+    state.expandedQuota = id;
+    renderOverview(state.data, buildQuotas(state.data));
+    const row = panel.querySelector(`[data-quota-row="${escapedId}"]`);
+    if (!row) return;
+    const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    row.scrollIntoView?.({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+    row.classList.add("quota-row-flash");
+    const toggleBtn = row.querySelector?.(`[data-toggle-quota="${escapedId}"]`)
+      || panel.querySelector(`[data-toggle-quota="${escapedId}"]`);
+    toggleBtn?.focus?.({ preventScroll: true });
+  };
+  panel.querySelectorAll("[data-jump-quota]").forEach((btn) => {
+    btn.addEventListener("click", () => jumpToQuota(btn.dataset.jumpQuota));
+  });
+  panel.querySelectorAll("[data-toggle-quota]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleQuota(btn.dataset.toggleQuota, true);
+    });
+  });
+  panel.querySelectorAll('[data-quota-row][data-expandable="true"]').forEach((tr) => {
+    tr.addEventListener("click", () => toggleQuota(tr.dataset.quotaRow, false));
   });
 }
 
@@ -919,9 +1204,9 @@ function renderDomains(data) {
             <table>
               <thead>
                 <tr>
-                  <th>Host</th>
-                  <th>Type</th>
-                  <th class="right">Target</th>
+                  <th scope="col">Host</th>
+                  <th scope="col">Type</th>
+                  <th scope="col" class="right">Target</th>
                 </tr>
               </thead>
               <tbody>
@@ -1047,11 +1332,13 @@ function renderStayFree(data) {
         </div>
       </div>
       <p class="card-meta" style="margin:0">
-        Create a read-only Cloudflare API token with Account Analytics (Read), Zone Analytics (Read), Zone (Read), DNS (Read), and optionally Cloudflare Pages (Read) for monthly Pages build tracking, then save it in <code>.env</code>.
+        Create a read-only Cloudflare API token with Account Analytics (Read), Zone Analytics (Read), Zone (Read), DNS (Read), and optionally Cloudflare Pages (Read) for monthly Pages build tracking, then save it in <code>.env</code>. While the server runs, a built-in periodic poller (<code>POLL_INTERVAL_MINUTES=15</code> by default; set <code>0</code> to disable) appends local odometer readings to <code>data/history.json</code> for burn-rate forecasting.
       </p>
       <pre class="code-block">cp .env.example .env
 # Add CLOUDFLARE_API_TOKEN=...
-npm run refresh</pre>
+npm run refresh
+# Optional for cron alerts (exits 2 on critical/exhausted burn):
+npm run refresh -- --fail-on-critical</pre>
     </div>
   `;
 }
@@ -1085,7 +1372,7 @@ function renderAll(data) {
   acctEl.title = data.meta.accountName;
   document.getElementById("account-plan").textContent = `Free plan · ${plural(data.zones.length, "zone")}`;
   document.getElementById("page-period").textContent = fmtMonthLabel(data.meta.monthStart);
-  document.getElementById("sync-meta").textContent = fmtSynced(data.meta);
+  document.getElementById("sync-meta").textContent = fmtSynced(data);
 
   const quotas = buildQuotas(data);
   renderOverview(data, quotas);
@@ -1140,4 +1427,9 @@ document.querySelectorAll(".nav-item").forEach((btn) => {
 
 updateCountdown();
 setInterval(updateCountdown, 30_000);
+setInterval(() => {
+  if (state.data?.poller?.enabled && !document.hidden) {
+    loadUsage().catch(() => {});
+  }
+}, 60_000);
 loadUsage().catch((err) => showNotice(String(err.message || err)));
